@@ -144,7 +144,7 @@ function advance() {
 
 /* ---------- Reproductor y sincronía ---------- */
 let yt, ready = false, loaded = null, entered = false, drift = [], playingSince = 0, lastFix = 0, seekLag = 0.25, seekSeen = false, fixes = 0;
-let nudgeEnd = 0, away = false, wantSince = 0, needTap = false, ended = null, holding = false, adj = 0, errorMsg = '';
+let nudgeEnd = 0, away = false, wantSince = 0, needTap = false, ended = null, holding = false, adj = 0, errorMsg = '', ad = false, adT = 0, adAt = 0;
 const S = { END: 0, PLAY: 1, PAUSE: 2, BUF: 3 };
 function loadPlayer() {
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
@@ -159,7 +159,7 @@ function changed() { // cambió lo que debe sonar
   if (!ready || !entered) return;
   drift = []; lastFix = 0; fixes = 0; wantSince = Date.now();
   const c = cur();
-  if (!c) { if (loaded) yt.stopVideo(); loaded = null; errorMsg = ''; needTap = away = false; notice(); return; }
+  if (!c) { if (loaded) yt.stopVideo(); loaded = null; errorMsg = ''; needTap = away = ad = false; notice(); return; }
   if (loaded !== c.k) {
     loaded = c.k; ended = null; away = false; errorMsg = ''; playingSince = 0;
     const o = { videoId: c.id, startSeconds: Math.max(0, position()) };
@@ -198,13 +198,17 @@ function rate(r) { try { yt.setPlaybackRate(r); } catch {} }
 function sync() {
   if (!ready || !entered || !loaded || loaded !== play.cur) return;
   const st = yt.getPlayerState(), t = Date.now(), pos = position(), live = (yt.getVideoData() || {}).isLive;
+  // Durante un anuncio YouTube dice "sin empezar" (-1), pero su tiempo avanza
+  const ct = yt.getCurrentTime(); if (st === -1 && ct !== adT && ct > 0) adAt = t; adT = ct;
+  const isAd = st === -1 && t - adAt < 3000;
+  if (isAd !== ad) { ad = isAd; if (ad) needTap = false; else wantSince = t; notice(); drawPeople(); }
   if (nudgeEnd && t >= nudgeEnd) { nudgeEnd = 0; rate(1); drift = []; playingSince = t; }
   if (!play.on) return;
   if (pos < 0) { if (st === S.PLAY) { holding = true; yt.pauseVideo(); yt.seekTo(0, true); } if (holding && !sync.w) sync.w = setTimeout(() => { sync.w = 0; if (holding) { holding = false; if (play.on) yt.playVideo(); } }, -pos * 1000); return; }
   if (holding && !sync.w) { holding = false; yt.playVideo(); }
   const dur = yt.getDuration();
-  if (!live && dur > 0 && pos > dur + 1) return finish();
-  if (away) return;
+  if (!live && st !== -1 && dur > 0 && pos > dur + 1) return finish();
+  if (away || ad) return;
   if (st !== S.PLAY && st !== S.BUF && t - wantSince > 3500 && !errorMsg) { if (!needTap) { needTap = true; notice(); drawPeople(); } return; }
   if (st !== S.PLAY || live || nudgeEnd || t - playingSince < 900 || t - lastFix < 1200) return;
   drift.push(yt.getCurrentTime() - pos - adj / 1000);
@@ -217,7 +221,7 @@ function sync() {
 }
 function volume() { if (!ready) return; const m = $('mute').getAttribute('aria-pressed') === 'true'; m ? yt.mute() : yt.unMute(); yt.setVolume(+$('vol').value); }
 function myStatus() {
-  if (!cur()) return ''; if (errorMsg) return 'con problemas'; if (needTap) return 'por activar'; if (away) return 'en pausa';
+  if (!cur()) return ''; if (errorMsg) return 'con problemas'; if (ad) return 'en un anuncio'; if (needTap) return 'por activar'; if (away) return 'en pausa';
   if (!play.on) return ''; return playingSince ? 'escuchando' : 'cargando';
 }
 
@@ -226,8 +230,8 @@ const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s 
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').hidden = true, 2800); }
 function notice() {
-  const n = $('notice'), msg = errorMsg || (needTap ? 'Toca el video para activar el sonido en este dispositivo.' : away ? 'Pausaste solo en tu dispositivo. La sala sigue.' : '');
-  n.hidden = !msg; n.firstElementChild.textContent = msg; n.lastElementChild.hidden = !(away && !errorMsg);
+  const n = $('notice'), msg = errorMsg || (ad ? 'YouTube está mostrando un anuncio. Al terminar te pones al día con la sala.' : needTap ? 'Toca el video para activar el sonido en este dispositivo.' : away ? 'Pausaste solo en tu dispositivo. La sala sigue.' : '');
+  n.hidden = !msg; n.firstElementChild.textContent = msg; n.lastElementChild.hidden = !(away && !errorMsg && !ad);
 }
 function draw() {
   const c = cur(), l = list();
