@@ -292,7 +292,7 @@ $('adj').oninput = () => { adj = +$('adj').value; $('adjv').textContent = (adj >
 $('notice').lastElementChild.onclick = () => { away = false; resync(); notice(); };
 $('share').onclick = async () => {
   const url = location.href;
-  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Unísono', text: 'Escuchemos música al mismo tiempo:', url }); } catch {} return; }
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Unísono', text: 'Entra a la sala:', url }); } catch {} return; }
   try { await navigator.clipboard.writeText(url); toast('Link copiado. Mándaselo a quien quieras.'); } catch { prompt('Copia este link:', url); }
 };
 
@@ -300,7 +300,7 @@ $('share').onclick = async () => {
 const hash = () => { const h = location.hash.slice(1).toLowerCase(); return ROOM_RE.test(h) ? h : ''; };
 function gate() {
   room = hash(); $('joinf').hidden = !!room;
-  if (room) { $('gh').textContent = 'Te invitaron a escuchar juntos.'; $('gp').textContent = 'Entra y oirás lo mismo que el resto de la sala, en el mismo segundo.'; $('enterb').textContent = 'Entrar a la sala'; }
+  if (room) { $('gh').textContent = 'Te invitaron a una sala'; $('gp').textContent = 'Pon tu nombre para entrar. La música suena sincronizada para todos.'; $('enterb').textContent = 'Entrar a la sala'; }
 }
 $('name').value = store.get('unisono-nombre') || '';
 adj = +store.get('unisono-ajuste') || 0; $('adj').value = adj; $('adjv').textContent = (adj > 0 ? '+' : '') + adj + ' ms';
